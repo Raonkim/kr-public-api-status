@@ -2,61 +2,62 @@
  "location": "github-actions",
  "label": "GitHub Actions (해외 클라우드)",
  "scope": "overseas",
- "measuredAt": "2026-12-20T08:40:27.420Z",
- "valid": true,
+ "measuredAt": "2026-12-20T15:11:15.648Z",
+ "valid": false,
+ "invalidReason": "mass-connect-failure",
  "results": [
   {
    "id": "kma-vilage",
-   "http": 401,
-   "ms": 833,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10380,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "molit-apt",
-   "http": 401,
-   "ms": 829,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10378,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "airkorea",
-   "http": 401,
-   "ms": 1006,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10380,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "holiday",
-   "http": 401,
-   "ms": 993,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10374,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "bldhub",
-   "http": 401,
-   "ms": 849,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10493,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "tour",
-   "http": 401,
-   "ms": 166,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10493,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "odcloud-nts",
    "http": 401,
-   "ms": 1191,
+   "ms": 1016,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -64,7 +65,7 @@
   {
    "id": "seoul-bus",
    "http": 401,
-   "ms": 1160,
+   "ms": 252,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -72,7 +73,7 @@
   {
    "id": "neis-school",
    "http": 200,
-   "ms": 1924,
+   "ms": 845,
    "status": "up",
    "reason": "샘플 데이터 정상",
    "fingerprint": "a38a28331cba",
@@ -80,24 +81,24 @@
   },
   {
    "id": "law-drf",
-   "http": 200,
-   "ms": 1130,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10472,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "kosis",
-   "http": 200,
-   "ms": 918,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10388,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "dart",
    "http": 200,
-   "ms": 900,
+   "ms": 777,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -105,7 +106,7 @@
   {
    "id": "seoul-air",
    "http": 200,
-   "ms": 1132,
+   "ms": 444,
    "status": "up",
    "reason": "샘플 데이터 정상",
    "fingerprint": "7a7d563ab429",
@@ -114,7 +115,7 @@
   {
    "id": "ecos-tables",
    "http": 200,
-   "ms": 697,
+   "ms": 645,
    "status": "up",
    "reason": "샘플 데이터 정상",
    "fingerprint": "4a45174918b6",
@@ -123,48 +124,49 @@
   {
    "id": "kipris",
    "http": 200,
-   "ms": 1456,
+   "ms": 884,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
   },
   {
    "id": "foodsafety-recipe",
-   "http": 200,
-   "ms": 1595,
-   "status": "up",
-   "reason": "샘플 데이터 정상",
+   "http": null,
+   "ms": 10490,
+   "status": "down",
+   "reason": "시간 초과",
    "fingerprint": "013e410cf593",
+   "fingerprintCarried": true,
    "schemaChangedAt": null
   },
   {
    "id": "juso",
-   "http": 200,
-   "ms": 977,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10489,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "vworld",
    "http": 502,
-   "ms": 1413,
+   "ms": 756,
    "status": "down",
    "reason": "서버 오류 HTTP 502",
    "schemaChangedAt": null
   },
   {
    "id": "kma-apihub",
-   "http": 401,
-   "ms": 1674,
-   "status": "up",
-   "reason": "키 없음 응답 정상",
+   "http": null,
+   "ms": 10326,
+   "status": "down",
+   "reason": "시간 초과",
    "schemaChangedAt": null
   },
   {
    "id": "its",
    "http": null,
-   "ms": 10223,
+   "ms": 10141,
    "status": "down",
    "reason": "시간 초과",
    "schemaChangedAt": null
