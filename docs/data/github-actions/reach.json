@@ -1,7 +1,7 @@
 {
  "since": "2026-10-14T13:39:17.864Z",
- "runs": 298,
- "massRuns": 25,
+ "runs": 299,
+ "massRuns": 26,
  "targets": {
   "kma-vilage": {
    "n": 273,
@@ -84,6 +84,11 @@
    "u": 0
   }
  },
- "regions": {},
- "until": "2027-01-01T15:50:41.268Z"
+ "regions": {
+  "US-PDX": {
+   "runs": 1,
+   "massRuns": 1
+  }
+ },
+ "until": "2027-01-01T15:52:32.235Z"
 }
