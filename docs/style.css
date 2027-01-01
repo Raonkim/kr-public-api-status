@@ -1,10 +1,10 @@
 :root {
   --bg: #ffffff; --fg: #1b1f24; --muted: #5b636e; --line: #d9dee4; --accent: #2357d9; --group: #f2f5fb;
-  --up: #1d7a46; --down: #b3261e; --flaky: #a35a00; --changed: #7a4fb3; --retired: #5b636e; --none: #d9dee4; --invalid: #eceff3; --unreachable: #6b7280; --warnbg: #fff6e5; --warn: #7a4a00;
+  --up: #1d7a46; --down: #b3261e; --flaky: #a35a00; --changed: #7a4fb3; --retired: #5b636e; --none: #d9dee4; --invalid: #eceff3; --never: #6b7280; --warnbg: #fff6e5; --warn: #7a4a00;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #14171b; --fg: #e8ebef; --muted: #9aa3ad; --line: #2c323a; --accent: #7ea2ff; --group: #1d222a;
-    --up: #5cc98b; --down: #ff8a80; --flaky: #f0b35a; --changed: #c3a2f0; --retired: #9aa3ad; --none: #2c323a; --invalid: #22272e; --unreachable: #8b93a1; --warnbg: #2b2213; --warn: #f0c27a; }
+    --up: #5cc98b; --down: #ff8a80; --flaky: #f0b35a; --changed: #c3a2f0; --retired: #9aa3ad; --none: #2c323a; --invalid: #22272e; --never: #8b93a1; --warnbg: #2b2213; --warn: #f0c27a; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg);
@@ -32,7 +32,12 @@ tr.group th { background: var(--group); font-size: .9rem; }
 .legend dd { margin: 0; }
 a { color: var(--accent); }
 footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; font-size: .9rem; }
-.badge.unreachable, .badge.stale, .badge.invalid { background: var(--unreachable); }
+.badge.never, .badge.stale, .badge.invalid { background: var(--never); }
 .badge.denied { background: var(--flaky); }
-.spark i.unreachable { background: var(--unreachable); } .spark i.denied { background: var(--flaky); }
+.spark i.never { background: var(--never); } .spark i.denied { background: var(--flaky); }
 .warn { background: var(--warnbg); color: var(--warn); padding: 10px 12px; border-radius: 8px; font-size: .92rem; }
+.callout { background: var(--group); padding: 10px 12px; border-radius: 8px; font-weight: 600; }
+.note { color: var(--muted); font-size: .92rem; }
+/* 이름 열이 넓은 설명 때문에 결과 열을 밀어내지 않게 한다 */
+#board td:first-child, #board th:first-child { width: 42%; }
+#board td.level, #board thead th:nth-child(2) { white-space: nowrap; }

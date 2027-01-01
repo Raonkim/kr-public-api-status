@@ -108,25 +108,60 @@ test('fingerprint는 값이 아니라 필드 구조만 본다', () => {
   assert.equal(getPath({ a: [{ b: 3 }] }, 'a.0.b'), 3);
 });
 
-test('해외 측정: 이 위치에서 한 번도 닿지 않은 곳만 해외에서 닿지 않음', async () => {
-  const { currentState, neverReachedHere } = await import('./docs/state.js');
-  const hist = (id, codes) => codes.map((c) => ({ v: 1, r: { [id]: [c, 1] } }));
-  const loc = (id, codes, scope = 'overseas') => ({
+test('해외 측정: 7일 내내 성공이 없는 곳만 7일간 성공 없음', async () => {
+  const { currentState, neverSucceeded } = await import('./docs/state.js');
+  const hist = (id, codes) => codes.map((c, i) => ({ t: `T${100 + i}`, v: 1, r: { [id]: [c, 1] } }));
+  const loc = (id, codes, scope = 'overseas', status = 'down') => ({
     scope, stale: false, history: { runs: hist(id, codes) },
-    latest: { valid: true, results: [{ id, status: 'down', reason: '시간 초과' }] },
+    latest: { valid: true, measuredAt: `T${99 + codes.length}`, results: [{ id, status, reason: '시간 초과' }] },
   });
-  const never = Array(8).fill('d');
-  const usually = ['u', 'u', 'u', 'u', 'u', 'u', 'd', 'd'];
-  assert.equal(currentState(T['its'], loc('its', never)).state, 'unreachable');
-  assert.equal(currentState(T['holiday'], loc('holiday', usually)).state, 'down'); // 평소 닿던 곳의 장애는 가리지 않는다
-  assert.equal(currentState(T['its'], loc('its', never, 'domestic')).state, 'down'); // 국내 측정은 그대로
-  assert.equal(neverReachedHere('its', hist('its', ['d', 'd'])), false); // 이력이 적으면 판단하지 않는다
-  // 서버가 답한 결과(5xx·형식 변경·접근 거부)는 '닿음'으로 센다
-  assert.equal(neverReachedHere('vworld', hist('vworld', ['d', 'd', 'd', 'd', 'd', 'x'])), false);
-  assert.equal(neverReachedHere('vworld', hist('vworld', Array(8).fill('s'))), false); // 늘 502여도 닿은 것
-  // 7일 이력 안에 한 번이라도 닿았으면, 긴 장애도 '닿은 적 없음'으로 덮지 않는다
-  assert.equal(neverReachedHere('holiday', hist('holiday', ['u', ...Array(30).fill('d')])), false);
-  assert.ok(!config.targets.some((t) => 'overseasBlocked' in t));
+  const state = (...a) => currentState(T[a[0]], loc(...a)).state;
+  assert.equal(state('its', Array(8).fill('d')), 'never');
+  assert.equal(state('vworld', ['s', 'd', 's', 'd', 'c', 's', 's', 'd']), 'never'); // 502와 시간 초과가 섞여도 같다
+  assert.equal(state('holiday', ['u', 'u', 'u', 'u', 'u', 'u', 'd', 'd']), 'down'); // 평소 닿던 곳의 장애는 가리지 않는다
+  assert.equal(state('holiday', ['u', ...Array(30).fill('d')]), 'down'); // 7일 안에 한 번이라도 성공했으면 긴 장애도 그대로
+  assert.equal(state('its', Array(8).fill('d'), 'domestic'), 'down'); // 국내 측정에서는 장애다
+  assert.equal(state('vworld', Array(8).fill('d'), 'overseas', 'changed'), 'never'); // 이번만 302였어도 같다
+  assert.equal(state('holiday', Array(8).fill('r'), 'overseas', 'retired'), 'retired'); // 폐기 응답은 그대로 보인다
+  assert.equal(neverSucceeded('its', hist('its', ['d', 'd', 'd', 'd', 'd'])), false); // 5회 이하면 판단하지 않는다
+});
+
+test('연속 실패는 무효 회차를 건너뛰고 센다', async () => {
+  const { currentState } = await import('./docs/state.js');
+  const loc = (codes, at) => ({
+    scope: 'overseas', stale: false, latest: { valid: true, measuredAt: `T${at ?? 9 + codes.length}`, results: [{ id: 'dart', status: 'down', reason: '시간 초과' }] },
+    history: { runs: codes.map(([v, c], i) => ({ t: `T${10 + i}`, v, r: { dart: [c, 1] } })) },
+  });
+  assert.equal(currentState(T.dart, loc([[1, 'u'], [0, 'd'], [1, 'd']])).state, 'flaky'); // 앞 회차의 실패는 무효였다
+  assert.equal(currentState(T.dart, loc([[1, 'd'], [0, 'd'], [1, 'd']])).state, 'down');
+  assert.equal(currentState(T.dart, loc([[1, 'd']])).state, 'flaky'); // 비교할 앞 회차가 없다
+  // 마지막 회차가 무효라 그 앞의 유효한 측정(T11)을 보여 줄 때도, 그보다 앞선 회차와 비교한다
+  assert.equal(currentState(T.dart, loc([[1, 'u'], [1, 'd'], [0, 'd']], 11)).state, 'flaky');
+  assert.equal(currentState(T.dart, loc([[1, 'd'], [1, 'd'], [0, 'd']], 11)).state, 'down');
+});
+
+test('게이트웨이 묶음: 서비스 하나만 폐기돼도 대표 상태는 그대로, 요약에는 따로 나온다', async () => {
+  const { groupStates, countStates } = await import('./docs/state.js');
+  const gw = config.targets.filter((t) => t.url.includes('apis.data.go.kr'));
+  assert.equal(gw.length, 6);
+  for (const odd of [0, 3]) { // 첫 서비스, 중간 서비스
+    const loc = { scope: 'overseas', stale: false, history: { runs: [] },
+      latest: { valid: true, results: gw.map((t, i) => ({ id: t.id, status: i === odd ? 'retired' : 'up' })) } };
+    assert.equal(groupStates(gw, loc).major, 'up');
+    assert.deepEqual([...countStates([], gw, loc)].sort(), [['retired', 1], ['up', 1]]);
+  }
+});
+
+test('누적: 막힌 회차는 횟수만 세고, 회선이 끊긴 회차는 세지 않는다', async () => {
+  const { addReach } = await import('./lib.mjs');
+  const run = (t, status, extra = {}) => ({ measuredAt: t, valid: true, results: [{ id: 'a', status }], ...extra });
+  let r = addReach(null, run('T1', 'up', { region: 'eastus' }));
+  r = addReach(r, run('T2', 'down'));
+  r = addReach(r, run('T3', 'down', { valid: false, invalidReason: 'mass-connect-failure', region: 'eastus' }));
+  const before = r;
+  r = addReach(r, run('T4', 'down', { valid: false }));
+  assert.deepEqual(r, { since: 'T1', until: 'T3', runs: 3, massRuns: 1, targets: { a: { n: 2, u: 1 } }, regions: { eastus: { runs: 2, massRuns: 1 } } });
+  assert.deepEqual(before, r); // 원본을 바꾸지 않는다
 });
 
 test('측정 중단 기준은 실제 측정 간격에 맞춘다', async () => {
@@ -137,11 +172,20 @@ test('측정 중단 기준은 실제 측정 간격에 맞춘다', async () => {
   assert.equal(staleThresholdMs([]), 90 * 60000);
 });
 
-test('해외 측정에서 여러 곳이 한꺼번에 연결 실패하면 회차를 무효로 본다', async () => {
+test('해외 측정: 서로 다른 주소 5곳 이상이 연결되지 않아야 무효다(게이트웨이 하나의 장애는 지우지 않는다)', async () => {
   const { massConnectFailure } = await import('./lib.mjs');
-  const r = (n, http = null) => Array.from({ length: n }, (_, i) => ({ id: `x${i}`, status: 'down', http }));
-  assert.equal(massConnectFailure(r(6)), true);
-  assert.equal(massConnectFailure(r(5)), false);
-  assert.equal(massConnectFailure(r(8, 502)), false); // 5xx는 서버가 답한 것
-  assert.equal(massConnectFailure([...r(3), { id: 'u', status: 'up', http: 200 }]), false);
+  const fail = (ids, http = null) => config.targets.map((t) => (ids.includes(t.id) ? { id: t.id, status: 'down', http } : { id: t.id, status: 'up', http: 200 }));
+  const gw = config.targets.filter((t) => t.url.includes('apis.data.go.kr')).map((t) => t.id);
+  const mass = (ids, http) => massConnectFailure(fail(ids, http), config.targets);
+  assert.equal(mass([...gw, 'its']), false); // 2026-12-29 23:24Z 실제 기록
+  assert.equal(mass([...gw, 'its', 'vworld']), false); // 2026-12-30 03:41Z 실제 기록
+  assert.equal(mass([...gw, 'its', 'vworld', 'law-drf']), false); // 주소 4곳
+  assert.equal(mass([...gw, 'its', 'law-drf', 'kosis', 'juso']), true); // 주소 5곳
+  assert.equal(mass(config.targets.map((t) => t.id), 502), false); // 5xx는 서버가 답한 것
+});
+
+test('누적 파일에 지역 칸이 없어도 멈추지 않는다', async () => {
+  const { addReach } = await import('./lib.mjs');
+  const old = { since: 'T0', runs: 1, massRuns: 0, targets: {} };
+  assert.deepEqual(addReach(old, { measuredAt: 'T1', valid: true, region: 'eastus', results: [] }).regions, { eastus: { runs: 1, massRuns: 0 } });
 });

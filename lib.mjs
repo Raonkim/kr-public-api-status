@@ -97,10 +97,40 @@ export function upsertLocation(locations, entry) {
   return [...(locations || []).filter((l) => l.id !== entry.id), entry].sort((a, b) => a.id.localeCompare(b.id));
 }
 
-// 해외 측정에서 여러 곳이 한꺼번에 연결되지 않으면(측정 회선 확인은 통과) 그 회차의 러너 IP가 한국 쪽에서 막힌 것으로 본다.
-// 2026-10-18~25 실측: 42회 중 5회가 10~12곳 동시 시간 초과였고, 같은 시각 한국 회선에서는 정상이었다.
+// 해외 측정에서 서로 다른 주소(host) 여러 곳이 한꺼번에 연결되지 않으면(측정 회선 확인은 통과) 그 회차의 러너가
+// 한국 쪽에서 막힌 것으로 추정한다. 대상 수가 아니라 주소 수로 센다. 공공데이터포털 게이트웨이 하나에 대상이 6개라,
+// 대상 수로 세면 게이트웨이 하나만 멈춰도 무효가 되어 진짜 장애를 지운다(2026-12-29~30에 실제로 2회 그랬다).
+// 근거(2026-10-14~2027-01-01, 297회): 연결되지 않은 주소 수가 1~4곳(272회)과 6~9곳(25회)으로 갈렸다.
+// 늘 실패하는 브이월드·ITS도 이 수에 들어가므로, 실제로는 그 밖의 주소 3곳 이상이 함께 끊겨야 무효가 된다.
 // 해외 측정만으로는 '국내 전체 장애'와 구분할 수 없으므로 장애로 단정하지 않고 그 회차를 무효로 뺀다.
-export const MASS_FAILURE = 6;
-export function massConnectFailure(results, threshold = MASS_FAILURE) {
-  return results.filter((r) => r.status === 'down' && r.http == null).length >= threshold;
+export const MASS_FAILURE_HOSTS = 5;
+export function massConnectFailure(results, targets, threshold = MASS_FAILURE_HOSTS) {
+  const host = new Map(targets.map((t) => [t.id, new URL(t.url).host]));
+  return new Set(results.filter((r) => r.status === 'down' && r.http == null).map((r) => host.get(r.id))).size >= threshold;
+}
+
+// 전체 기간 누적. 이력은 7일치만 남으므로, 대상별 정상 응답 횟수를 따로 쌓는다.
+// 한꺼번에 막힌 회차는 횟수(massRuns)만 세고 대상별 집계에서 뺀다. 측정하는 쪽 회선이 끊긴 회차는 세지 않는다.
+// region: 측정한 클라우드 지역. '러너가 막혔다'는 추정을 지역별로 확인하려고 남긴다.
+export function addReach(reach, latest) {
+  const out = structuredClone(reach ?? { since: latest.measuredAt, runs: 0, massRuns: 0, targets: {}, regions: {} });
+  const mass = latest.invalidReason === 'mass-connect-failure';
+  if (!latest.valid && !mass) return out;
+  out.until = latest.measuredAt;
+  out.runs += 1;
+  if (mass) out.massRuns += 1;
+  if (latest.region) {
+    out.regions ||= {};
+    const g = (out.regions[latest.region] ||= { runs: 0, massRuns: 0 });
+    g.runs += 1;
+    if (mass) g.massRuns += 1;
+  }
+  if (!mass) {
+    for (const r of latest.results) {
+      const t = (out.targets[r.id] ||= { n: 0, u: 0 });
+      t.n += 1;
+      if (r.status === 'up') t.u += 1;
+    }
+  }
+  return out;
 }
