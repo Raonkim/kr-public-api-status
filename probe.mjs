@@ -63,15 +63,15 @@ async function networkOk(check) {
   } catch { return false; }
 }
 
-// GitHub 러너(Azure)가 어느 지역에서 도는지. 가상머신 안에서만 열리는 주소라 밖으로 나가는 요청이 아니다.
-// 지역 이름만 남기고, 못 얻으면 비워 둔다.
+// 러너가 어디에서 인터넷으로 나가는지. 클라우드플레어가 접속한 곳과 가장 가까운 자기 거점(공항 코드)을 알려 준다.
+// 응답에는 IP도 들어 있으므로 나라·거점 코드만 꺼내고 나머지는 버린다. 못 얻으면 비워 둔다.
 async function cloudRegion() {
   try {
-    const res = await fetch('http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text', {
-      headers: { Metadata: 'true' }, redirect: 'error', signal: AbortSignal.timeout(2000),
-    });
-    const name = (await res.text()).trim();
-    return res.ok && /^[a-z0-9]{3,30}$/.test(name) ? name : null;
+    const res = await fetch('https://www.cloudflare.com/cdn-cgi/trace', { redirect: 'error', signal: AbortSignal.timeout(5000) });
+    const text = (await res.text()).slice(0, 2000);
+    const loc = /^loc=([A-Z]{2})$/m.exec(text)?.[1];
+    const colo = /^colo=([A-Z]{3})$/m.exec(text)?.[1];
+    return res.ok && loc && colo ? `${loc}-${colo}` : null;
   } catch { return null; }
 }
 
@@ -127,7 +127,7 @@ async function main() {
   await writeFile(join(dataDir, 'locations.json'), JSON.stringify(locations, null, 1) + '\n');
 
   const up = results.filter((r) => r.status === 'up').length;
-  console.log(`${measuredAt} ${location}: ${up}/${results.length} 응답함, 유효 회차=${latest.valid}${region ? `, 지역=${region}` : ''}`);
+  console.log(`${measuredAt} ${location}: ${up}/${results.length} 응답함, 유효 회차=${latest.valid}${region ? `, 접속 지점=${region}` : ''}`);
   for (const r of results) console.log(`  ${r.status.padEnd(7)} ${String(r.ms).padStart(6)}ms  ${r.id}  ${r.reason}`);
 }
 

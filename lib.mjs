@@ -111,7 +111,7 @@ export function massConnectFailure(results, targets, threshold = MASS_FAILURE_HO
 
 // 전체 기간 누적. 이력은 7일치만 남으므로, 대상별 정상 응답 횟수를 따로 쌓는다.
 // 한꺼번에 막힌 회차는 횟수(massRuns)만 세고 대상별 집계에서 뺀다. 측정하는 쪽 회선이 끊긴 회차는 세지 않는다.
-// region: 측정한 클라우드 지역. '러너가 막혔다'는 추정을 지역별로 확인하려고 남긴다.
+// region: 러너가 인터넷으로 나간 지점(나라-공항 코드). '러너가 막혔다'는 추정을 지역별로 확인하려고 남긴다.
 export function addReach(reach, latest) {
   const out = structuredClone(reach ?? { since: latest.measuredAt, runs: 0, massRuns: 0, targets: {}, regions: {} });
   const mass = latest.invalidReason === 'mass-connect-failure';
