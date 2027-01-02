@@ -3,9 +3,9 @@ import { currentState, staleThresholdMs, isNeverHere, isBlockedHere, groupStates
 
 const LABEL = {
   up: '응답함', flaky: '일시 실패', down: '응답 없음', changed: '형식 변경', retired: '폐기됨', denied: '접근 거부',
-  never: '7일간 성공 없음', blocked: '이 서버에서 막힘', stale: '측정 중단', invalid: '측정 무효', none: '측정 없음',
+  never: '7일간 성공 없음', blocked: '이 서버에서 막힘', dns: '주소 조회 실패', stale: '측정 중단', invalid: '측정 무효', none: '측정 없음',
 };
-const LONG = { u: 'up', d: 'down', s: 'down', r: 'retired', c: 'changed', x: 'denied' };
+const LONG = { u: 'up', d: 'down', s: 'down', n: 'dns', r: 'retired', c: 'changed', x: 'denied' };
 const SPARK = 48; // 최근 48회
 
 // 국내 측정은 별도 저장소에서 읽는다. 주소·이름·구분은 그쪽 데이터를 믿지 않고 여기서 정한다.
@@ -67,8 +67,8 @@ function spark(target, loc) {
     const v = run.r[id];
     let cls = !run.v ? 'invalid' : v ? LONG[v[0]] : 'none';
     // 이 해외 위치에서 7일 내내 실패한 대상의 칸은 회색으로 그린다.
-    if (['down', 'changed', 'denied'].includes(cls) && isNeverHere(loc, target)) cls = 'never';
-    if (cls === 'down' && isBlockedHere(loc, target)) cls = 'blocked';
+    if (['down', 'dns', 'changed', 'denied'].includes(cls) && isNeverHere(loc, target)) cls = 'never';
+    if ((cls === 'down' || cls === 'dns') && isBlockedHere(loc, target)) cls = 'blocked';
     const cell = el('i', null, cls);
     cell.title = `${kst(run.t)} ${run.v ? (LABEL[cls] ?? '-') : '측정 무효 회차'}${v ? ` ${v[1]}ms` : ''}`;
     wrap.append(cell);
@@ -94,7 +94,7 @@ function gatewayCell(members, loc) {
 // 표 위 한 줄 요약(측정 위치마다)
 function summaryLine(rows, gateway, loc) {
   const count = countStates(rows, gateway, loc);
-  const order = ['up', 'flaky', 'down', 'never', 'blocked', 'denied', 'changed', 'retired', 'stale', 'invalid', 'none'];
+  const order = ['up', 'flaky', 'down', 'dns', 'never', 'blocked', 'denied', 'changed', 'retired', 'stale', 'invalid', 'none'];
   return order.filter((k) => count.get(k)).map((k) => `${LABEL[k]} ${count.get(k)}`).join(' · ');
 }
 
@@ -144,9 +144,10 @@ async function main() {
   const [targets, locations] = await Promise.all([getJson('data/targets.json'), getJson('data/locations.json')]);
   const ids = new Set(targets.targets.map((t) => t.id));
   // 국내 측정은 다른 저장소에서 오므로, 늦거나 잘못돼도 해외 측정을 먼저 보여 준다.
-  const signal = AbortSignal.timeout(8000);
+  const stop = new AbortController(); // AbortSignal.timeout은 오래된 브라우저에 없다
+  setTimeout(() => stop.abort(), 8000);
   const remote = loadLocation(REMOTE, async (name, clean) => {
-    const ok = clean(await getRemoteJson(`${REMOTE.base}/${name}.json`, signal), ids);
+    const ok = clean(await getRemoteJson(`${REMOTE.base}/${name}.json`, stop.signal), ids);
     if (!ok) throw new Error('형식이 다른 측정값');
     return ok;
   }).catch(() => null);
@@ -156,13 +157,12 @@ async function main() {
   if (early === undefined && local.length) render(targets, local, ' · 국내 측정값을 불러오는 중…');
   const domestic = await remote;
   const failed = ' · 국내 측정값을 불러오지 못해 해외 측정만 보여 줍니다.';
+  if (!domestic && !local.length) throw new Error('읽은 측정값이 없음');
   if (!domestic) { render(targets, local, failed); return; }
   try { render(targets, [domestic, ...local], ''); } catch { render(targets, local, failed); }
 }
 
 function render(targets, locs, note) {
-  if (locs.length === 0) { $('updated').textContent = '아직 측정 기록이 없습니다.'; return; }
-
   $('updated').textContent = locs.map((l) => {
     let s = `${l.label}: 마지막 측정 ${kst(l.latest.measuredAt)}`;
     if (l.skipped) s += ` (그 뒤 ${kst(l.skipped.measuredAt)} 측정은 ${INVALID_WHY(l.skipped)} 무효라, 바로 앞의 유효한 측정을 보여 줍니다)`;
@@ -195,7 +195,7 @@ function render(targets, locs, note) {
     const row = el('tr');
     const name = el('td');
     name.append(el('div', 'apis.data.go.kr', 'name'),
-      el('div', `대표 서비스 ${gateway.length}개로 확인: ${gateway.map((t) => t.name).join(', ')}. 키 없이는 서비스별 상태가 아니라 게이트웨이 상태와 폐기 여부만 보입니다.`, 'org'));
+      el('div', `대표 서비스 ${gateway.length}개로 확인: ${gateway.map((t) => t.name).join(', ')}. 키 없이는 서비스별 상태가 아니라 게이트웨이 상태와 폐기 여부만 보입니다.`, 'org'), el('div', 'L2', 'level-inline'));
     row.append(name, el('td', 'L2', 'level'));
     for (const l of locs) row.append(gatewayCell(gateway, l));
     body.append(row);
@@ -212,7 +212,7 @@ function render(targets, locs, note) {
     }
     const tr = el('tr');
     const name = el('td');
-    name.append(el('div', t.name, 'name'), el('div', t.org, 'org'));
+    name.append(el('div', t.name, 'name'), el('div', t.org, 'org'), el('div', t.level, 'level-inline'));
     tr.append(name, el('td', t.level, 'level'));
     for (const l of locs) tr.append(cell(t, l));
     body.append(tr);

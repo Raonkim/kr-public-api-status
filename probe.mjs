@@ -5,9 +5,10 @@
 // 결과: docs/data/<location>/latest.json, valid.json(마지막 유효 측정), history.json(7일), reach.json(전체 기간 누적)
 // 인증키를 쓰지 않는다. 응답 본문은 저장하지 않고 판정 결과·응답시간·필드 지문만 남긴다.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { lookup } from 'node:dns/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, classifyError, appendHistory, carrySchema, upsertLocation, massConnectFailure, addReach, cloudFromVendor } from './lib.mjs';
+import { classify, classifyError, appendHistory, carrySchema, upsertLocation, massConnectFailure, addReach, cloudFromVendor, refineTimeout } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const TIMEOUT_MS = 15000; // 요청 하나의 전체 제한. 연결 단계는 Node 기본값(10초)이 먼저 걸린다.
@@ -19,6 +20,13 @@ const USER_AGENT = 'kr-public-api-status/1.0 (+https://github.com/Raonkim/kr-pub
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] ?? '' : fallback;
+}
+
+// 이름 서버가 주소를 알려 주는지. 20초 안에 답이 없어도 실패로 본다.
+async function resolves(url) {
+  let timer;
+  const limit = new Promise((ok) => { timer = setTimeout(() => ok(false), 20_000); });
+  try { return await Promise.race([lookup(new URL(url).hostname).then(() => true, () => false), limit]); } finally { clearTimeout(timer); }
 }
 
 async function probe(target) {
@@ -35,8 +43,8 @@ async function probe(target) {
     const ms = Math.round(performance.now() - started);
     return { id: target.id, http: res.status, ms, ...classify(target, res.status, body, res.headers.get('location')) };
   } catch (err) {
-    const ms = Math.round(performance.now() - started);
-    return { id: target.id, http: null, ms, ...classifyError(err) };
+    const ms = Math.min(60_000, Math.round(performance.now() - started)); // 서버가 잠들었다 깨면 터무니없이 커질 수 있다
+    return { id: target.id, http: null, ms, ...await refineTimeout(classifyError(err), () => resolves(target.url)) };
   }
 }
 

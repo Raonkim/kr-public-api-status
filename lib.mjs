@@ -66,9 +66,18 @@ export function classifyError(err) {
   return { status: STATUS.DOWN, reason: timeout ? '시간 초과' : `연결 실패 (${String(code).slice(0, 40)})` };
 }
 
+// 주소(IP)를 찾지 못해 서버에 접속해 보지도 못한 실패. 이름 서버(DNS)가 늦게 답하면 연결 제한 10초에 먼저 걸려
+// '시간 초과'로만 보이므로, 그때는 주소 조회를 한 번 더 해 보고(resolves) 나눈다. 기관 서버를 다시 부르지는 않는다.
+const DNS_FAIL = /\((EAI_AGAIN|ENOTFOUND)\)$/;
+export async function refineTimeout(result, resolves) {
+  if (result.reason !== '시간 초과' || await resolves()) return result;
+  return { ...result, reason: '연결 실패 (EAI_AGAIN)' };
+}
+
 // 'd' = 연결 실패·시간 초과(서버에 닿지 못함), 's' = 서버 오류 5xx(서버가 답함). 둘 다 화면에서는 '응답 없음'.
+// 'n' = 주소 조회 실패(DNS). API 서버의 상태를 알 수 없으므로 장애와 나눈다.
 const SHORT = { up: 'u', down: 'd', retired: 'r', changed: 'c', denied: 'x' };
-const shortCode = (r) => (r.status === 'down' && r.http >= 500 ? 's' : SHORT[r.status]);
+const shortCode = (r) => (r.status !== 'down' ? SHORT[r.status] : r.http >= 500 ? 's' : DNS_FAIL.test(r.reason) ? 'n' : 'd');
 
 // 이력은 측정 위치별로 7일치만 남긴다. 한 회차 = { t, v(유효 여부), r: { id: [상태 한 글자, ms] } }
 export function appendHistory(history, latest, now = new Date(latest.measuredAt)) {
@@ -137,6 +146,7 @@ export function addReach(reach, latest) {
       const t = (out.targets[r.id] ||= { n: 0, u: 0 });
       t.n += 1;
       if (r.status === 'up') t.u += 1;
+      if (r.http >= 500) t.s = (t.s || 0) + 1; // 서버가 5xx로라도 답한 횟수. 막힌 것인지 가를 때 쓴다
     }
   }
   return out;

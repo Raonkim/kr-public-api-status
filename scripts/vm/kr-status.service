@@ -41,6 +41,8 @@ TasksMax=64
 TemporaryFileSystem=/opt:ro /srv:ro
 BindReadOnlyPaths=/opt/kr-status
 InaccessiblePaths=-/var/log -/var/www -/var/backups
+# 다른 서비스의 유닉스 소켓(주소 제한에 걸리지 않는다)
+InaccessiblePaths=-/run/dbus -/run/user -/run/snapd.socket -/run/snapd-snap.socket -/run/rpcbind.sock -/run/docker.sock -/run/systemd/private
 # 같은 서버의 포트, 내부망, 클라우드 정보 주소에 접속하지 못하게 한다. 127.0.0.53은 이 서버의 DNS다.
 IPAddressDeny=127.0.0.0/8 ::1/128 169.254.0.0/16 fe80::/10 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7
 IPAddressAllow=127.0.0.53

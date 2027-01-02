@@ -208,7 +208,12 @@ test('다른 저장소의 측정값은 형식이 맞을 때만, 아는 값만 �
   for (const bad of [{ measuredAt: '2099-01-01T00:00:00Z' }, { measuredAt: 1 }, { valid: 1 }, { results: {} }, { results: [null] }, { results: [row({ status: 'x y' })] }, { results: [row({ ms: 'x' })] }, { results: [row({ ms: 1e308 })] }]) assert.equal(latest(bad), null, JSON.stringify(bad));
   assert.equal(cleanLatest(null, ids, now), null);
   assert.deepEqual(cleanHistory({ runs: [{ t, v: 1, r: { a: ['u', 3], b: ['<', 0] } }] }, ids, now), { runs: [{ t, v: 1, r: { a: ['u', 3] } }] });
-  for (const bad of [null, {}, { runs: [null] }, { runs: [{ t, v: 1, r: { a: ['uu', 3] } }] }, { runs: [{ t, v: 1, r: { a: [['u'], 3] } }] }, { runs: [{ t: 'x', v: 1, r: {} }] }]) assert.equal(cleanHistory(bad, ids, now), null);
+  for (const bad of [null, {}, { runs: 'x' }]) assert.equal(cleanHistory(bad, ids, now), null);
+  // 틀린 회차나 칸은 그것만 건너뛴다
+  const good = { t, v: 1, r: { a: ['n', 3] } };
+  assert.deepEqual(cleanHistory({ runs: [null, { t: 'x', v: 1, r: {} }, good] }, ids, now).runs, [good]);
+  for (const v of [['uu', 3], [['u'], 3], ['d', 60_001]]) assert.deepEqual(cleanHistory({ runs: [{ t, v: 1, r: { a: v } }, good] }, ids, now).runs, [{ t, v: 1, r: {} }, good]);
+  assert.equal(latest({ results: [row({ reason: '연결 실패 (ERR_SSL_KAKAO_GOV24HELP_01012345678)' })] }).results[0].reason, '연결 실패 (ERR_SSL)');
   assert.deepEqual(cleanReach({ since: t, runs: 2, massRuns: 9, targets: { a: { n: 2, u: 1 } } }, ids, now), { since: t, runs: 2, massRuns: 0, targets: { a: { n: 2, u: 1 } } });
   assert.deepEqual(cleanReach({ since: t, runs: 2, targets: { a: { n: 1, u: 2 } } }, ids, now).targets, {});
   for (const runs of ['2', 1e308, 1.5]) assert.equal(cleanReach({ since: t, runs, targets: {} }, ids, now), null);
@@ -230,4 +235,24 @@ test('러너 클라우드는 아는 제조사 이름일 때만 적는다', async
   assert.equal(cloudFromVendor('Microsoft Corporation\n'), 'azure');
   assert.equal(cloudFromVendor('Amazon EC2\n'), 'aws');
   for (const v of ['', 'QEMU', 'constructor', '__proto__', '10.0.0.1', undefined, null]) assert.equal(cloudFromVendor(v), null, String(v));
+});
+
+test('주소 조회 실패는 장애와 나눈다', async () => {
+  const { refineTimeout, addReach } = await import('./lib.mjs');
+  const { currentState } = await import('./docs/state.js');
+  const slow = { status: 'down', reason: '시간 초과' };
+  assert.deepEqual(await refineTimeout(slow, async () => true), slow); // 주소는 나오는데 서버가 답하지 않음
+  const dns = await refineTimeout(slow, async () => false);
+  assert.equal(dns.reason, '연결 실패 (EAI_AGAIN)');
+  await refineTimeout({ status: 'down', reason: '연결 실패 (ECONNRESET)' }, () => assert.fail('시간 초과가 아니면 조회하지 않는다'));
+  const h = appendHistory(null, { location: 'x', measuredAt: '2027-01-02T00:00:00.000Z', valid: true, results: [{ id: 'a', http: null, ms: 1, ...dns }, { id: 'b', http: null, ms: 1, ...slow }, { id: 'c', http: 502, ms: 1, status: 'down', reason: '서버 오류 HTTP 502' }] });
+  assert.deepEqual(Object.values(h.runs[0].r).map((v) => v[0]), ['n', 'd', 's']);
+  const loc = (r, prev) => ({ scope: 'domestic', blocked: ['its'], history: { runs: [{ t: 'T1', v: 1, r: { a: [prev, 1], its: ['d', 1] } }] }, latest: { valid: true, measuredAt: 'T2', results: [{ id: 'a', ...r }, { id: 'its', ...r }] } });
+  assert.equal(currentState({ id: 'a' }, loc(dns, 'd')).state, 'dns');
+  assert.equal(currentState({ id: 'a' }, loc(slow, 'n')).state, 'down');
+  assert.equal(currentState({ id: 'its' }, loc(dns, 'd')).state, 'blocked');
+  // 막힘으로 보던 곳이 5xx로라도 답한 적이 있으면 이력이 지워진 뒤에도 기억한다
+  const reach = addReach(null, { measuredAt: 'T1', valid: true, results: [{ id: 'its', status: 'down', http: 502 }] });
+  assert.equal(reach.targets.its.s, 1);
+  assert.equal(currentState({ id: 'its' }, { ...loc(slow, 'd'), reach }).state, 'down');
 });
