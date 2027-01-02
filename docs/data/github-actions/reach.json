@@ -1,7 +1,7 @@
 {
  "since": "2026-10-14T13:39:17.864Z",
- "runs": 304,
- "massRuns": 27,
+ "runs": 305,
+ "massRuns": 28,
  "targets": {
   "kma-vilage": {
    "n": 277,
@@ -90,8 +90,8 @@
    "massRuns": 1
   },
   "azure US-IAD": {
-   "runs": 3,
-   "massRuns": 0
+   "runs": 4,
+   "massRuns": 1
   },
   "aws US-IAD": {
    "runs": 1,
@@ -104,13 +104,13 @@
  },
  "clouds": {
   "azure": {
-   "runs": 274,
-   "massRuns": 11
+   "runs": 275,
+   "massRuns": 12
   },
   "aws": {
    "runs": 30,
    "massRuns": 16
   }
  },
- "until": "2027-01-02T13:27:54.142Z"
+ "until": "2027-01-02T14:14:57.078Z"
 }
