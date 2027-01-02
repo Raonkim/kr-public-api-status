@@ -85,13 +85,27 @@
   }
  },
  "regions": {
-  "US-PDX": {
+  "aws US-PDX": {
    "runs": 1,
    "massRuns": 1
   },
-  "US-IAD": {
-   "runs": 2,
+  "azure US-IAD": {
+   "runs": 1,
+   "massRuns": 0
+  },
+  "aws US-IAD": {
+   "runs": 1,
    "massRuns": 1
+  }
+ },
+ "clouds": {
+  "azure": {
+   "runs": 271,
+   "massRuns": 11
+  },
+  "aws": {
+   "runs": 30,
+   "massRuns": 16
   }
  },
  "until": "2027-01-02T00:01:01.026Z"

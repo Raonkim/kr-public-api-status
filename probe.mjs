@@ -6,10 +6,10 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classify, classifyError, appendHistory, carrySchema, upsertLocation, massConnectFailure, addReach } from './lib.mjs';
+import { classify, classifyError, appendHistory, carrySchema, upsertLocation, massConnectFailure, addReach, cloudFromVendor } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 15000; // 요청 하나의 전체 제한. 연결 단계는 Node 기본값(10초)이 먼저 걸린다.
 const MAX_BODY = 200_000;
 const CONCURRENCY = 4;
 // 헤더 값은 ASCII만 허용된다.
@@ -75,6 +75,11 @@ async function cloudRegion() {
   } catch { return null; }
 }
 
+// 러너가 어느 클라우드에서 도는지. 기기 제조사 이름을 못 읽거나 모르는 값이면 비워 둔다.
+async function cloudName() {
+  try { return cloudFromVendor(await readFile('/sys/class/dmi/id/sys_vendor', 'utf8')); } catch { return null; }
+}
+
 async function readJson(path) {
   try { return JSON.parse(await readFile(path, 'utf8')); } catch { return null; }
 }
@@ -107,11 +112,12 @@ async function main() {
   const prev = await readJson(join(outDir, 'latest.json'));
   const valid = await networkOk(config.networkCheck);
   const region = scope === 'overseas' ? await cloudRegion() : null;
+  const cloud = scope === 'overseas' ? await cloudName() : null;
   const raw = await runAll(config.targets);
   const results = carrySchema(prev, raw, measuredAt);
   // 측정하는 쪽 회선이 끊긴 회차는 '한국 쪽이 막힌 회차'로 세지 않는다.
   const massBlocked = valid && scope === 'overseas' && massConnectFailure(results, config.targets);
-  const latest = { location, label, scope, ...(region ? { region } : {}), measuredAt, valid: valid && !massBlocked, ...(massBlocked ? { invalidReason: 'mass-connect-failure' } : {}), results };
+  const latest = { location, label, scope, ...(cloud ? { cloud } : {}), ...(region ? { region } : {}), measuredAt, valid: valid && !massBlocked, ...(massBlocked ? { invalidReason: 'mass-connect-failure' } : {}), results };
   const history = appendHistory(await readJson(join(outDir, 'history.json')), latest);
 
   await writeFile(join(outDir, 'latest.json'), JSON.stringify(latest, null, 1) + '\n');
@@ -127,7 +133,7 @@ async function main() {
   await writeFile(join(dataDir, 'locations.json'), JSON.stringify(locations, null, 1) + '\n');
 
   const up = results.filter((r) => r.status === 'up').length;
-  console.log(`${measuredAt} ${location}: ${up}/${results.length} 응답함, 유효 회차=${latest.valid}${region ? `, 접속 지점=${region}` : ''}`);
+  console.log(`${measuredAt} ${location}: ${up}/${results.length} 응답함, 유효 회차=${latest.valid}${cloud ? `, 클라우드=${cloud}` : ''}${region ? `, 접속 지점=${region}` : ''}`);
   for (const r of results) console.log(`  ${r.status.padEnd(7)} ${String(r.ms).padStart(6)}ms  ${r.id}  ${r.reason}`);
 }
 

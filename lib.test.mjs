@@ -155,12 +155,12 @@ test('게이트웨이 묶음: 서비스 하나만 폐기돼도 대표 상태는 
 test('누적: 막힌 회차는 횟수만 세고, 회선이 끊긴 회차는 세지 않는다', async () => {
   const { addReach } = await import('./lib.mjs');
   const run = (t, status, extra = {}) => ({ measuredAt: t, valid: true, results: [{ id: 'a', status }], ...extra });
-  let r = addReach(null, run('T1', 'up', { region: 'eastus' }));
+  let r = addReach(null, run('T1', 'up', { cloud: 'azure', region: 'US-IAD' }));
   r = addReach(r, run('T2', 'down'));
-  r = addReach(r, run('T3', 'down', { valid: false, invalidReason: 'mass-connect-failure', region: 'eastus' }));
+  r = addReach(r, run('T3', 'down', { valid: false, invalidReason: 'mass-connect-failure', cloud: 'aws', region: 'US-IAD' }));
   const before = r;
   r = addReach(r, run('T4', 'down', { valid: false }));
-  assert.deepEqual(r, { since: 'T1', until: 'T3', runs: 3, massRuns: 1, targets: { a: { n: 2, u: 1 } }, regions: { eastus: { runs: 2, massRuns: 1 } } });
+  assert.deepEqual(r, { since: 'T1', until: 'T3', runs: 3, massRuns: 1, targets: { a: { n: 2, u: 1 } }, clouds: { azure: { runs: 1, massRuns: 0 }, aws: { runs: 1, massRuns: 1 } }, regions: { 'azure US-IAD': { runs: 1, massRuns: 0 }, 'aws US-IAD': { runs: 1, massRuns: 1 } } });
   assert.deepEqual(before, r); // 원본을 바꾸지 않는다
 });
 
@@ -187,5 +187,13 @@ test('해외 측정: 서로 다른 주소 5곳 이상이 연결되지 않아야 
 test('누적 파일에 지역 칸이 없어도 멈추지 않는다', async () => {
   const { addReach } = await import('./lib.mjs');
   const old = { since: 'T0', runs: 1, massRuns: 0, targets: {} };
-  assert.deepEqual(addReach(old, { measuredAt: 'T1', valid: true, region: 'eastus', results: [] }).regions, { eastus: { runs: 1, massRuns: 0 } });
+  assert.deepEqual(addReach(old, { measuredAt: 'T1', valid: true, region: 'US-IAD', results: [] }).regions, { 'US-IAD': { runs: 1, massRuns: 0 } });
+  assert.deepEqual(addReach(old, { measuredAt: 'T1', valid: true, cloud: 'aws', results: [] }).clouds, { aws: { runs: 1, massRuns: 0 } });
+});
+
+test('러너 클라우드는 아는 제조사 이름일 때만 적는다', async () => {
+  const { cloudFromVendor } = await import('./lib.mjs');
+  assert.equal(cloudFromVendor('Microsoft Corporation\n'), 'azure');
+  assert.equal(cloudFromVendor('Amazon EC2\n'), 'aws');
+  for (const v of ['', 'QEMU', 'constructor', '__proto__', '10.0.0.1', undefined, null]) assert.equal(cloudFromVendor(v), null, String(v));
 });

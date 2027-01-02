@@ -71,13 +71,17 @@ function summaryLine(rows, gateway, loc) {
   return order.filter((k) => count.get(k)).map((k) => `${LABEL[k]} ${count.get(k)}`).join(' · ');
 }
 
+const CLOUD = { azure: 'Azure', aws: 'AWS' };
+
 // 누적 도달률 안내(측정 위치마다)
 function reachLine(loc) {
   const c = loc.reach;
   if (!c?.runs) return null;
   const since = new Date(c.since).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium' });
   const head = `${loc.label}: ${since}부터 ${c.runs.toLocaleString('ko-KR')}회 측정.`;
-  return c.massRuns ? `${head} 그중 ${c.massRuns}회(${Math.round((c.massRuns / c.runs) * 100)}%)는 한국 쪽 여러 곳이 한꺼번에 막힌 회차라, 아래 '누적'에서 뺐습니다.` : head;
+  if (!c.massRuns) return head;
+  const clouds = Object.keys(CLOUD).filter((k) => c.clouds?.[k]?.runs).map((k) => `${CLOUD[k]} ${c.clouds[k].runs.toLocaleString('ko-KR')}회 중 ${c.clouds[k].massRuns}회`);
+  return `${head} 그중 ${c.massRuns}회(${Math.round((c.massRuns / c.runs) * 100)}%)는 한국 쪽 여러 곳이 한꺼번에 막힌 회차라, 아래 '누적'에서 뺐습니다.${clouds.length > 1 ? ` 측정 서버가 있던 클라우드로 나누면 ${clouds.join(', ')}입니다.` : ''}`;
 }
 
 function cell(target, loc) {

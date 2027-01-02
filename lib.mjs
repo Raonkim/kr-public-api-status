@@ -109,22 +109,29 @@ export function massConnectFailure(results, targets, threshold = MASS_FAILURE_HO
   return new Set(results.filter((r) => r.status === 'down' && r.http == null).map((r) => host.get(r.id))).size >= threshold;
 }
 
+// 러너가 도는 클라우드. 리눅스가 알려 주는 기기 제조사 이름(sys_vendor)이 아는 값일 때만 정해 둔 이름으로 바꾼다.
+// 2027-01-02에 러너 16대로 확인: 로그에 적힌 클라우드(Azure 15, AWS 1)와 모두 같았다.
+const CLOUDS = new Map([['Microsoft Corporation', 'azure'], ['Amazon EC2', 'aws']]);
+export const cloudFromVendor = (vendor) => CLOUDS.get(String(vendor).trim()) ?? null;
+
 // 전체 기간 누적. 이력은 7일치만 남으므로, 대상별 정상 응답 횟수를 따로 쌓는다.
 // 한꺼번에 막힌 회차는 횟수(massRuns)만 세고 대상별 집계에서 뺀다. 측정하는 쪽 회선이 끊긴 회차는 세지 않는다.
-// region: 러너가 인터넷으로 나간 지점(나라-공항 코드). '러너가 막혔다'는 추정을 지역별로 확인하려고 남긴다.
+// cloud: 러너가 돈 클라우드. 막힌 회차가 2026-12부터 AWS 러너에서만 나와(18회 중 16회, Azure는 80회 중 0회) 나눠 센다.
+// region: 러너가 인터넷으로 나간 지점(나라-공항 코드). Azure와 AWS가 같은 지점으로 나가기도 해서 클라우드 이름을 앞에 붙인다.
 export function addReach(reach, latest) {
-  const out = structuredClone(reach ?? { since: latest.measuredAt, runs: 0, massRuns: 0, targets: {}, regions: {} });
+  const out = structuredClone(reach ?? { since: latest.measuredAt, runs: 0, massRuns: 0, targets: {}, clouds: {}, regions: {} });
   const mass = latest.invalidReason === 'mass-connect-failure';
   if (!latest.valid && !mass) return out;
   out.until = latest.measuredAt;
   out.runs += 1;
   if (mass) out.massRuns += 1;
-  if (latest.region) {
-    out.regions ||= {};
-    const g = (out.regions[latest.region] ||= { runs: 0, massRuns: 0 });
+  const tally = (group, key) => {
+    const g = ((out[group] ||= {})[key] ||= { runs: 0, massRuns: 0 });
     g.runs += 1;
     if (mass) g.massRuns += 1;
-  }
+  };
+  if (latest.cloud) tally('clouds', latest.cloud);
+  if (latest.region) tally('regions', [latest.cloud, latest.region].filter(Boolean).join(' '));
   if (!mass) {
     for (const r of latest.results) {
       const t = (out.targets[r.id] ||= { n: 0, u: 0 });
