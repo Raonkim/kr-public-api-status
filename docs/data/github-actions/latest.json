@@ -4,13 +4,13 @@
  "scope": "overseas",
  "cloud": "azure",
  "region": "US-IAD",
- "measuredAt": "2027-01-02T05:50:45.807Z",
+ "measuredAt": "2027-01-02T13:27:54.142Z",
  "valid": true,
  "results": [
   {
    "id": "kma-vilage",
    "http": 401,
-   "ms": 976,
+   "ms": 939,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -18,7 +18,7 @@
   {
    "id": "molit-apt",
    "http": 401,
-   "ms": 977,
+   "ms": 943,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -26,7 +26,7 @@
   {
    "id": "airkorea",
    "http": 401,
-   "ms": 975,
+   "ms": 1293,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -34,7 +34,7 @@
   {
    "id": "holiday",
    "http": 401,
-   "ms": 958,
+   "ms": 1275,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -42,7 +42,7 @@
   {
    "id": "bldhub",
    "http": 401,
-   "ms": 607,
+   "ms": 1105,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -50,7 +50,7 @@
   {
    "id": "tour",
    "http": 401,
-   "ms": 188,
+   "ms": 181,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -58,7 +58,7 @@
   {
    "id": "odcloud-nts",
    "http": 401,
-   "ms": 1254,
+   "ms": 1398,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -66,7 +66,7 @@
   {
    "id": "seoul-bus",
    "http": 401,
-   "ms": 1324,
+   "ms": 1642,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -74,7 +74,7 @@
   {
    "id": "neis-school",
    "http": null,
-   "ms": 10109,
+   "ms": 10029,
    "status": "down",
    "reason": "시간 초과",
    "fingerprint": "a38a28331cba",
@@ -84,7 +84,7 @@
   {
    "id": "law-drf",
    "http": 200,
-   "ms": 6503,
+   "ms": 1754,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -92,7 +92,7 @@
   {
    "id": "kosis",
    "http": 200,
-   "ms": 6506,
+   "ms": 1524,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -100,7 +100,7 @@
   {
    "id": "dart",
    "http": 200,
-   "ms": 6746,
+   "ms": 1484,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -108,7 +108,7 @@
   {
    "id": "seoul-air",
    "http": 200,
-   "ms": 1621,
+   "ms": 2803,
    "status": "up",
    "reason": "샘플 데이터 정상",
    "fingerprint": "7a7d563ab429",
@@ -117,7 +117,7 @@
   {
    "id": "ecos-tables",
    "http": 200,
-   "ms": 1382,
+   "ms": 1139,
    "status": "up",
    "reason": "샘플 데이터 정상",
    "fingerprint": "4a45174918b6",
@@ -126,7 +126,7 @@
   {
    "id": "kipris",
    "http": 200,
-   "ms": 1975,
+   "ms": 1438,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -134,7 +134,7 @@
   {
    "id": "foodsafety-recipe",
    "http": 200,
-   "ms": 2131,
+   "ms": 1147,
    "status": "up",
    "reason": "샘플 데이터 정상",
    "fingerprint": "013e410cf593",
@@ -143,7 +143,7 @@
   {
    "id": "juso",
    "http": 200,
-   "ms": 1855,
+   "ms": 744,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -151,7 +151,7 @@
   {
    "id": "vworld",
    "http": null,
-   "ms": 1487,
+   "ms": 1111,
    "status": "down",
    "reason": "연결 실패 (UND_ERR_SOCKET)",
    "schemaChangedAt": null
@@ -159,7 +159,7 @@
   {
    "id": "kma-apihub",
    "http": 401,
-   "ms": 2236,
+   "ms": 2613,
    "status": "up",
    "reason": "키 없음 응답 정상",
    "schemaChangedAt": null
@@ -167,7 +167,7 @@
   {
    "id": "its",
    "http": null,
-   "ms": 10437,
+   "ms": 10218,
    "status": "down",
    "reason": "시간 초과",
    "schemaChangedAt": null
