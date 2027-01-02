@@ -191,6 +191,40 @@ test('누적 파일에 지역 칸이 없어도 멈추지 않는다', async () =>
   assert.deepEqual(addReach(old, { measuredAt: 'T1', valid: true, cloud: 'aws', results: [] }).clouds, { aws: { runs: 1, massRuns: 0 } });
 });
 
+test('다른 저장소의 측정값은 형식이 맞을 때만, 아는 값만 쓴다', async () => {
+  const { cleanLatest, cleanHistory, cleanReach } = await import('./docs/state.js');
+  const ids = new Set(['a']); const now = Date.parse('2027-01-02T04:00:00Z'); const t = '2027-01-02T03:59:00.000Z';
+  const row = (o) => ({ id: 'a', status: 'down', ms: 5, reason: '연결 실패 (EAI_AGAIN)', ...o });
+  const latest = (o) => cleanLatest({ measuredAt: t, valid: true, label: '가짜', results: [row({})], ...o }, ids, now);
+  assert.deepEqual(latest({}), { measuredAt: t, valid: true, results: [{ id: 'a', status: 'down', ms: 5, reason: '연결 실패 (EAI_AGAIN)', schemaChangedAt: null }] });
+  assert.equal(latest({ results: [row({ reason: '여기로 오세요 https://x.test' })] }).results[0].reason, '');
+  assert.equal(latest({ results: [row({ reason: '긴급점검 카카오톡으로 문의하세요' })] }).results[0].reason, '');
+  assert.equal(latest({ results: [row({ reason: '연결 실패 (call_me_now)' })] }).results[0].reason, '연결 실패');
+  // lib.mjs가 만드는 이유는 그대로 통과한다
+  const { classify, classifyError } = await import('./lib.mjs');
+  const made = [[200, 'ok'], [503, ''], [403, ''], [302, '']].map(([h, b]) => classify({ level: 'L2', expect: { bodyIncludes: 'ok' } }, h, b).reason);
+  for (const reason of [...made, classifyError({ name: 'TimeoutError' }).reason, classifyError({ cause: { code: 'ECONNRESET' } }).reason]) assert.equal(latest({ results: [row({ reason })] }).results[0].reason, reason);
+  assert.deepEqual(latest({ results: [row({ id: '__proto__' })] }).results, []);
+  for (const bad of [{ measuredAt: '2099-01-01T00:00:00Z' }, { measuredAt: 1 }, { valid: 1 }, { results: {} }, { results: [null] }, { results: [row({ status: 'x y' })] }, { results: [row({ ms: 'x' })] }, { results: [row({ ms: 1e308 })] }]) assert.equal(latest(bad), null, JSON.stringify(bad));
+  assert.equal(cleanLatest(null, ids, now), null);
+  assert.deepEqual(cleanHistory({ runs: [{ t, v: 1, r: { a: ['u', 3], b: ['<', 0] } }] }, ids, now), { runs: [{ t, v: 1, r: { a: ['u', 3] } }] });
+  for (const bad of [null, {}, { runs: [null] }, { runs: [{ t, v: 1, r: { a: ['uu', 3] } }] }, { runs: [{ t, v: 1, r: { a: [['u'], 3] } }] }, { runs: [{ t: 'x', v: 1, r: {} }] }]) assert.equal(cleanHistory(bad, ids, now), null);
+  assert.deepEqual(cleanReach({ since: t, runs: 2, massRuns: 9, targets: { a: { n: 2, u: 1 } } }, ids, now), { since: t, runs: 2, massRuns: 0, targets: { a: { n: 2, u: 1 } } });
+  assert.deepEqual(cleanReach({ since: t, runs: 2, targets: { a: { n: 1, u: 2 } } }, ids, now).targets, {});
+  for (const runs of ['2', 1e308, 1.5]) assert.equal(cleanReach({ since: t, runs, targets: {} }, ids, now), null);
+});
+
+test('국내 측정: 그 서버에서만 막히는 것을 확인한 대상만 장애와 나눠 보인다', async () => {
+  const { currentState } = await import('./docs/state.js');
+  const runs = (c) => ['T1', 'T2'].map((t) => ({ t, v: 1, r: { its: [c, 1], neis: ['d', 1] } }));
+  const loc = (c) => ({ scope: 'domestic', blocked: ['its'], history: { runs: runs(c) }, latest: { valid: true, measuredAt: 'T2', results: [{ id: 'its', status: 'down' }, { id: 'neis', status: 'down' }] } });
+  assert.equal(currentState({ id: 'its' }, loc('d')).state, 'blocked');
+  assert.equal(currentState({ id: 'its' }, loc('u')).state, 'flaky'); // 한 번이라도 닿았으면 장애로 본다
+  assert.equal(currentState({ id: 'its' }, loc('s')).state, 'down'); // 5xx는 서버가 답한 것
+  assert.equal(currentState({ id: 'its' }, { ...loc('d'), reach: { targets: { its: { n: 500, u: 1 } } } }).state, 'down');
+  assert.equal(currentState({ id: 'neis' }, loc('d')).state, 'down');
+});
+
 test('러너 클라우드는 아는 제조사 이름일 때만 적는다', async () => {
   const { cloudFromVendor } = await import('./lib.mjs');
   assert.equal(cloudFromVendor('Microsoft Corporation\n'), 'azure');

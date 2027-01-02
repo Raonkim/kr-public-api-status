@@ -1,0 +1,46 @@
+# 설치: /opt/kr-status에 probe.mjs, lib.mjs, targets.json, probe-and-push.sh를 root 소유로 둔다(krstatus는 읽기만).
+# 이 파일과 kr-status.timer는 /etc/systemd/system에 두고 systemctl enable --now kr-status.timer.
+[Unit]
+Description=Korean public API status probe
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=krstatus
+ExecStart=/bin/bash /opt/kr-status/probe-and-push.sh
+TimeoutStartSec=300
+Nice=10
+MemoryMax=250M
+# 같은 서버의 다른 프로그램과 파일에 닿지 못하게 한다
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/krstatus
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+UMask=0077
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+# @pkey는 Node(V8)가 시작할 때 쓴다. 빼면 바로 죽는다.
+SystemCallFilter=@system-service @pkey
+TasksMax=64
+# 다른 프로그램의 파일을 가린다
+TemporaryFileSystem=/opt:ro /srv:ro
+BindReadOnlyPaths=/opt/kr-status
+InaccessiblePaths=-/var/log -/var/www -/var/backups
+# 같은 서버의 포트, 내부망, 클라우드 정보 주소에 접속하지 못하게 한다. 127.0.0.53은 이 서버의 DNS다.
+IPAddressDeny=127.0.0.0/8 ::1/128 169.254.0.0/16 fe80::/10 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7
+IPAddressAllow=127.0.0.53

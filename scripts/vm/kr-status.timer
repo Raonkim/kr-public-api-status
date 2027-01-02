@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the status probe every 30 minutes
+
+[Timer]
+OnCalendar=*:22,52
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

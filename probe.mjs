@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 사용법: node probe.mjs --location github-actions --scope overseas --label "GitHub Actions (해외 클라우드)"
+// --out: 결과를 둘 폴더. 주면 그 아래 <location>/에만 쓰고 화면용 목록은 건드리지 않는다(국내 서버가 별도 저장소에 쓸 때).
 // --scope: overseas(한국 밖) | domestic(한국 안). 화면이 해외 측정의 실패를 장애와 구분해 보이는 데 쓴다.
 // 결과: docs/data/<location>/latest.json, valid.json(마지막 유효 측정), history.json(7일), reach.json(전체 기간 누적)
 // 인증키를 쓰지 않는다. 응답 본문은 저장하지 않고 판정 결과·응답시간·필드 지문만 남긴다.
@@ -13,11 +14,11 @@ const TIMEOUT_MS = 15000; // 요청 하나의 전체 제한. 연결 단계는 No
 const MAX_BODY = 200_000;
 const CONCURRENCY = 4;
 // 헤더 값은 ASCII만 허용된다.
-const USER_AGENT = 'kr-public-api-status/1.0 (+https://github.com/Raonkim/kr-public-api-status; at most every 30min, no API key)';
+const USER_AGENT = 'kr-public-api-status/1.0 (+https://github.com/Raonkim/kr-public-api-status; at most every 30min per location, no API key)';
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : fallback;
+  return i > 0 ? process.argv[i + 1] ?? '' : fallback;
 }
 
 async function probe(target) {
@@ -105,7 +106,9 @@ async function main() {
     process.exit(2);
   }
   const config = JSON.parse(await readFile(join(here, 'targets.json'), 'utf8'));
-  const outDir = join(here, 'docs', 'data', location);
+  const out = arg('out', null);
+  if (out !== null && (!out || out.startsWith('--'))) { console.error('--out 에 폴더를 주세요.'); process.exit(2); }
+  const outDir = join(out || join(here, 'docs', 'data'), location);
   await mkdir(outDir, { recursive: true });
 
   const measuredAt = new Date().toISOString();
@@ -127,10 +130,12 @@ async function main() {
   await updateReach(join(outDir, 'reach.json'), latest);
 
   // 페이지가 읽는 대상 목록과 측정 위치 목록
-  const dataDir = join(here, 'docs', 'data');
-  await writeFile(join(dataDir, 'targets.json'), JSON.stringify(config, null, 1) + '\n');
-  const locations = upsertLocation(await readJson(join(dataDir, 'locations.json')), { id: location, label, scope });
-  await writeFile(join(dataDir, 'locations.json'), JSON.stringify(locations, null, 1) + '\n');
+  if (!out) {
+    const dataDir = join(here, 'docs', 'data');
+    await writeFile(join(dataDir, 'targets.json'), JSON.stringify(config, null, 1) + '\n');
+    const locations = upsertLocation(await readJson(join(dataDir, 'locations.json')), { id: location, label, scope });
+    await writeFile(join(dataDir, 'locations.json'), JSON.stringify(locations, null, 1) + '\n');
+  }
 
   const up = results.filter((r) => r.status === 'up').length;
   console.log(`${measuredAt} ${location}: ${up}/${results.length} 응답함, 유효 회차=${latest.valid}${cloud ? `, 클라우드=${cloud}` : ''}${region ? `, 접속 지점=${region}` : ''}`);

@@ -13,12 +13,21 @@ export function isNeverHere(loc, target) {
   return loc.scope === 'overseas' && neverSucceeded(target.id, loc.history?.runs);
 }
 
+// 그 서버에서만 막히는 것을 다른 국내 회선과 비교해 확인한 대상(loc.blocked). 서버가 한 번도 답하지 않은 동안만
+// 장애와 나눠 보인다. 5xx라도 답했거나(s) 누적 성공이 있으면 막힌 것이 아니다.
+export function isBlockedHere(loc, target) {
+  if (!loc.blocked?.includes(target.id) || loc.reach?.targets?.[target.id]?.u) return false;
+  const seen = (loc.history?.runs || []).filter((r) => r.v && r.r[target.id]);
+  return seen.length > 0 && seen.every((r) => r.r[target.id][0] === 'd');
+}
+
 // 두 번 연속 실패해야 '응답 없음'. 무효 회차는 건너뛰고 바로 앞의 유효한 회차와 비교한다.
 export function currentState(target, loc) {
   if (loc.stale) return { state: 'stale' };
   if (!loc.latest.valid) return { state: 'invalid' };
   const r = loc.latest.results.find((x) => x.id === target.id);
   if (!r) return { state: 'none' };
+  if (r.status === 'down' && isBlockedHere(loc, target)) return { state: 'blocked', r };
   // 막는 방식이 회차마다 다를 수 있어(시간 초과·502·302) 이유보다 '성공이 없었다'를 먼저 본다. 폐기 응답만은 그대로 보인다.
   if (r.status !== 'up' && r.status !== 'retired' && isNeverHere(loc, target)) return { state: 'never', r };
   if (r.status !== 'down') return { state: r.status, r };
@@ -55,4 +64,59 @@ export function staleThresholdMs(runs) {
   const gaps = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b);
   const median = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
   return Math.max(90 * 60 * 1000, 3 * median);
+}
+
+// 다른 저장소에서 읽은 측정값의 형식 검사. 그 저장소에 쓰는 서버가 뚫려도 화면이 깨지거나 엉뚱한 내용이 나오지 않게 한다.
+const STATUSES = new Set(['up', 'down', 'retired', 'changed', 'denied']);
+const num = (v) => Number.isFinite(v) && v >= 0 && v <= 60_000;
+const count = (v) => Number.isInteger(v) && v >= 0 && v <= 1_000_000;
+const time = (v, now) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) && Date.parse(v) <= now + 10 * 60 * 1000;
+const obj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// 실패 이유는 lib.mjs가 만드는 문구만 받는다. 오류 코드까지 아는 것만 받아 아무 글이나 띄울 수 없게 한다.
+const REASON = /^(서비스가 없거나 폐기됐다는 응답|샘플 데이터 정상|키 없음 응답 정상|시간 초과|(서버 오류|접근 거부|예상과 다른 응답) HTTP \d{3}|연결 실패 \((EAI_AGAIN|ENOTFOUND|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|EPIPE|EPROTO|UND_ERR_SOCKET|CERT_HAS_EXPIRED|DEPTH_ZERO_SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|ERR_TLS_CERT_ALTNAME_INVALID|ERR_SSL_[A-Z0-9_]{1,30})\))$/;
+function cleanReason(v) {
+  if (typeof v !== 'string') return '';
+  return REASON.test(v) ? v : v.startsWith('연결 실패 (') ? '연결 실패' : '';
+}
+
+// 화면이 쓰는 값만 골라 새로 만든다.
+export function cleanLatest(x, ids, now = Date.now()) {
+  if (!obj(x) || !time(x.measuredAt, now) || typeof x.valid !== 'boolean' || !Array.isArray(x.results) || x.results.length > 100) return null;
+  const results = [];
+  for (const r of x.results) {
+    if (!obj(r) || !STATUSES.has(r.status) || !num(r.ms)) return null;
+    if (!ids.has(r.id)) continue;
+    results.push({ id: r.id, status: r.status, ms: r.ms,
+      reason: cleanReason(r.reason),
+      schemaChangedAt: time(r.schemaChangedAt, now) ? r.schemaChangedAt : null });
+  }
+  return { measuredAt: x.measuredAt, valid: x.valid, results };
+}
+
+export function cleanHistory(x, ids, now = Date.now()) {
+  if (!obj(x) || !Array.isArray(x.runs) || x.runs.length > 2000) return null;
+  const runs = [];
+  for (const run of x.runs) {
+    if (!obj(run) || !time(run.t, now) || !obj(run.r)) return null;
+    const r = {};
+    for (const id of ids) {
+      const v = Object.hasOwn(run.r, id) ? run.r[id] : undefined;
+      if (v === undefined) continue;
+      if (!Array.isArray(v) || typeof v[0] !== 'string' || !/^[udsrcx]$/.test(v[0]) || !num(v[1])) return null;
+      r[id] = [v[0], v[1]];
+    }
+    runs.push({ t: run.t, v: run.v ? 1 : 0, r });
+  }
+  return { runs };
+}
+
+export function cleanReach(x, ids, now = Date.now()) {
+  if (!obj(x) || !time(x.since, now) || !count(x.runs) || !obj(x.targets)) return null;
+  const targets = {};
+  for (const id of ids) {
+    const t = Object.hasOwn(x.targets, id) ? x.targets[id] : undefined;
+    if (obj(t) && count(t.n) && count(t.u) && t.u <= t.n) targets[id] = { n: t.n, u: t.u };
+  }
+  return { since: x.since, runs: x.runs, massRuns: 0, targets };
 }

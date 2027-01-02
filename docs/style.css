@@ -32,12 +32,20 @@ tr.group th { background: var(--group); font-size: .9rem; }
 .legend dd { margin: 0; }
 a { color: var(--accent); }
 footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; font-size: .9rem; }
-.badge.never, .badge.stale, .badge.invalid { background: var(--never); }
+.badge.never, .badge.blocked, .badge.stale, .badge.invalid { background: var(--never); }
 .badge.denied { background: var(--flaky); }
-.spark i.never { background: var(--never); } .spark i.denied { background: var(--flaky); }
+.spark i.never, .spark i.blocked { background: var(--never); } .spark i.denied { background: var(--flaky); }
 .warn { background: var(--warnbg); color: var(--warn); padding: 10px 12px; border-radius: 8px; font-size: .92rem; }
 .callout { background: var(--group); padding: 10px 12px; border-radius: 8px; font-weight: 600; }
 .note { color: var(--muted); font-size: .92rem; }
 /* 이름 열이 넓은 설명 때문에 결과 열을 밀어내지 않게 한다 */
 #board td:first-child, #board th:first-child { width: 42%; }
 #board td.level, #board thead th:nth-child(2) { white-space: nowrap; }
+.note, .callout, .meta, #board td { overflow-wrap: anywhere; }
+/* 좁은 화면에서는 막대를 최근 24회만 보여 측정 위치 열이 함께 들어오게 한다 */
+@media (max-width: 600px) {
+  .spark i:nth-last-child(n + 25) { display: none; }
+  .spark i { width: 3px; }
+  #board th, #board td { padding: 8px 5px; }
+  #board td:first-child, #board th:first-child { width: 30%; }
+}
